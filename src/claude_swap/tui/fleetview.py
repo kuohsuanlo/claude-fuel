@@ -1978,7 +1978,11 @@ class FleetScreen(Screen):
             WASTE_MIN_RISK_PCT_PER_H,
         )
 
-        if self._settings is None or self._settings.strategy != "waste-first":
+        if (
+            self._settings is None
+            or self._settings.strategy != "waste-first"
+            or getattr(self._settings, "sensitivity", "") == "exhaust"
+        ):
             return None  # the projection is this strategy's arithmetic
         now = time.time()
         segments = self._segments(now)

@@ -55,6 +55,17 @@ class AutoSwitchSettings:
     # "most left" reliably parks on the account with the LONGEST deadline,
     # which is exactly the quota least in danger of being wasted.
     strategy: str = "waste-first"
+    # HOW EAGERLY THE ENGINE SWITCHES. Every switch now costs the running
+    # session its connection — the work in flight has to be re-asked — so a
+    # move that used to be free is no longer. "exhaust" (default) therefore
+    # never moves below ``threshold``: the active account is spent right up to
+    # it, as configured (the burst guard does not pull the trigger earlier),
+    # and only then does the engine go to whichever usable account's weekly
+    # window resets SOONEST, so perishable quota is still what gets spent
+    # next. "proactive" is the earlier behaviour: ``strategy`` may move below
+    # the threshold to chase expiring quota, and the burst guard may switch
+    # early on a fast burn.
+    sensitivity: str = "exhaust"
     # Let the measured burn rate pull the trigger EARLIER when quota is being
     # spent fast. `threshold` alone is a position, and a position is the wrong
     # thing to defend against a burst: a heavy parallel turn can cross ten
@@ -160,6 +171,12 @@ SETTING_SPECS: dict[str, SettingSpec] = {
             "autoswitch", "strategy", "strategy", "choice",
             choices=("waste-first", "consume-first", "best"),
             help="How auto-switch picks the target account",
+        ),
+        SettingSpec(
+            "autoswitch", "sensitivity", "sensitivity", "choice",
+            choices=("exhaust", "proactive"),
+            help="exhaust: switch only at the threshold, to the soonest-expiring account; "
+                 "proactive: also switch early to chase expiring quota",
         ),
         SettingSpec(
             "autoswitch", "accountWeights", "account_weights", "string",

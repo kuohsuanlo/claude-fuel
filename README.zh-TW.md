@@ -169,6 +169,18 @@ Beep 是儀表,不是裝飾。**有 token 在燒時他就挖礦**,揮動速度�
 
 ## 它怎麼決定
 
+### 多積極地換帳號
+
+現在每換一次帳號，正在跑的對話就會斷線、要重問。所以預設（`sensitivity = exhaust`）
+不會提早換：目前帳號用到 `threshold` 才換，而且換到還有額度、**每週重置最快到期**的那個帳號。
+
+```bash
+cfuel config set autoswitch.sensitivity exhaust    # 預設：用到門檻才換
+cfuel config set autoswitch.sensitivity proactive  # 也會提早換（下面那些規則）
+```
+
+下面「先燒快過期的」和爆量保護的提早觸發，只在 `proactive` 生效。
+
 ### 先燒快過期的
 
 預設策略 `waste-first` 依「**週餘裕 ÷ 距離該視窗重置的小時數**」排序——也就是額度正
@@ -289,6 +301,7 @@ cfuel config set autoswitch.accountWeights "1=20,2=5,3=5"
 
 | 鍵 | 預設 | 意義 |
 | --- | --- | --- |
+| `autoswitch.sensitivity` | `exhaust` | `exhaust`（用到門檻才換）、`proactive` |
 | `autoswitch.strategy` | `waste-first` | `waste-first`、`consume-first`、`best` |
 | `autoswitch.burstGuard` | `true` | 讓量到的速率提早觸發 |
 | `autoswitch.burstFloorPct` | `1` | 一定保留的百分點,疊加在速率之上 |

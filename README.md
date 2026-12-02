@@ -205,6 +205,21 @@ reset what you were looking at would make that impossible.
 
 ## How it decides
 
+### How eagerly it switches
+
+A switch now costs the running session its connection — the work in flight has
+to be asked again. So by default (`sensitivity = exhaust`) the engine never
+moves early: the active account is spent right up to `threshold`, and only then
+does it go to the usable account whose weekly window resets **soonest**.
+
+```bash
+cfuel config set autoswitch.sensitivity exhaust    # the default
+cfuel config set autoswitch.sensitivity proactive  # also switch early (below)
+```
+
+Everything under "Spend what is about to expire" and the burst guard's early
+trigger apply only in `proactive`.
+
 ### Spend what is about to expire
 
 The default strategy, `waste-first`, ranks accounts by **weekly headroom divided
@@ -345,6 +360,7 @@ Linux). `cfuel config` lists everything; the keys this fork adds:
 
 | Key | Default | Meaning |
 | --- | --- | --- |
+| `autoswitch.sensitivity` | `exhaust` | `exhaust` (switch only at the threshold), `proactive` |
 | `autoswitch.strategy` | `waste-first` | `waste-first`, `consume-first`, `best` |
 | `autoswitch.burstGuard` | `true` | Let the measured rate trigger early |
 | `autoswitch.burstFloorPct` | `1` | Points always reserved, on top of the rate |

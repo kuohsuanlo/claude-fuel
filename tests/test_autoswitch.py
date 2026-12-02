@@ -102,6 +102,9 @@ class EngineHarness:
             self.switcher.platform = Platform.LINUX
             self.switcher._setup_directories()
             self.switcher._init_sequence_file()
+        # The suite documents the PROACTIVE engine unless a test asks for the
+        # default "exhaust" sensitivity by name (see TestExhaustSensitivity).
+        settings_kwargs.setdefault("sensitivity", "proactive")
         self.settings = AutoSwitchSettings(**settings_kwargs)
         self.events: list = []
         self.clock = FakeClock()
@@ -3285,6 +3288,73 @@ class TestTheWallIsAnEscapeNotAChoice:
         monkeypatch.setattr(harness.engine, "_landing_margin", lambda *a: 1.0)
         harness.tick_with_usage(usage)
         assert harness.active_number() == 1
+
+
+class TestExhaustSensitivity:
+    """The default: spend the active account to the threshold, then go to
+    whichever usable account's weekly window resets soonest. A switch costs
+    the running session its connection, so nothing moves before that."""
+
+    def _harness(self, temp_home: Path, **kw) -> EngineHarness:
+        h = EngineHarness(temp_home, sensitivity="exhaust", threshold=99.0, **kw)
+        h.seed(1, "a@example.com")
+        h.seed(2, "b@example.com")
+        h.seed(3, "c@example.com")
+        h.make_live("a@example.com", 1)
+        return h
+
+    def test_it_is_the_default(self):
+        assert AutoSwitchSettings().sensitivity == "exhaust"
+
+    @pytest.mark.parametrize("strategy", ["waste-first", "consume-first", "best"])
+    def test_below_threshold_never_moves_whatever_expires_sooner(
+        self, temp_home, strategy
+    ):
+        h = self._harness(temp_home, strategy=strategy)
+        outcome = h.tick_with_usage({
+            "1": _usage7(98, 98, _R_LATEST),   # active: nearly spent, resets last
+            "2": _usage7(10, 10, _R_SOON),     # about to expire, untouched
+            "3": _usage7(10, 10, _R_LATER),
+        })
+        assert outcome is TickOutcome.NO_ACTION
+        assert h.active_number() == 1
+        reasons = [e.reason for e in h.events if isinstance(e, NoSwitchEvent)]
+        assert reasons == ["below-threshold"]
+
+    def test_at_threshold_goes_to_the_soonest_reset_not_the_most_headroom(
+        self, temp_home
+    ):
+        h = self._harness(temp_home)
+        outcome = h.tick_with_usage({
+            "1": _usage7(99, 99, _R_LATER),
+            "2": _usage7(50, 60, _R_SOON),     # less room, expires first
+            "3": _usage7(10, 10, _R_LATEST),   # most room, expires last
+        })
+        assert outcome is TickOutcome.SWITCHED
+        assert h.active_number() == 2
+
+    def test_a_spent_soonest_account_is_skipped(self, temp_home):
+        h = self._harness(temp_home)
+        outcome = h.tick_with_usage({
+            "1": _usage7(99, 99, _R_LATEST),
+            "2": _usage7(100, 100, _R_SOON),   # soonest, but nothing left
+            "3": _usage7(10, 10, _R_LATER),
+        })
+        assert outcome is TickOutcome.SWITCHED
+        assert h.active_number() == 3
+
+    def test_the_burst_guard_does_not_pull_the_trigger_early(self, temp_home):
+        """95% against a 99% threshold holds even on a fast burn: the early
+        switch costs the session exactly what hitting the limit would."""
+        h = self._harness(temp_home)
+        h.engine._burn = TestBurstGuard._Burn(90.0)
+        outcome = h.tick_with_usage({
+            "1": _usage7(95, 95, _R_LATER),
+            "2": _usage7(5, 5, _R_SOON),
+            "3": _usage7(5, 5, _R_LATEST),
+        })
+        assert outcome is TickOutcome.NO_ACTION
+        assert h.active_number() == 1
 
 
 class TestConsumeFirstStrategy:

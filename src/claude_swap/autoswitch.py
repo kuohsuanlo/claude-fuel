@@ -1157,7 +1157,11 @@ class AutoSwitchEngine:
             )
         except Exception:  # pragma: no cover - sensing must never break a tick
             return settings.threshold
-        if recommended is None:
+        if recommended is None or settings.sensitivity == "exhaust":
+            # Exhaust means the configured number, exactly: a switch costs the
+            # session its connection, so an early one buys nothing a late one
+            # does not. The sensing above still runs — the landing margin and
+            # the screen both read it.
             return settings.threshold
         return min(settings.threshold, recommended)
 
@@ -1179,6 +1183,12 @@ class AutoSwitchEngine:
         self._blocked_wait_long = False
         self._idle_hold_slow = False
         settings = self.settings
+        exhaust = settings.sensitivity == "exhaust"
+        if exhaust:
+            # WHERE to go once the active account is spent: soonest weekly
+            # reset first, which is exactly consume-first's ranking. WHETHER
+            # to go below the threshold is answered separately, below — never.
+            settings = replace(settings, strategy="consume-first")
         state = self._read_state()
         if not self.dry_run:
             # Dry-run must not write anything, so recovered quarantines are
@@ -1290,7 +1300,7 @@ class AutoSwitchEngine:
             self._idle_hold_since = None
             utilization = 100.0 - active_headroom
             if utilization < effective_threshold:
-                if settings.strategy not in DEADLINE_STRATEGIES:
+                if exhaust or settings.strategy not in DEADLINE_STRATEGIES:
                     self._emit(
                         NoSwitchEvent(
                             reason="below-threshold",

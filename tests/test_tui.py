@@ -2997,7 +2997,9 @@ class TestHandoverNote:
 
         (tmp_path / "settings.json").write_text(_json.dumps({
             "schemaVersion": 1,
-            "autoswitch": {"model": "all", "strategy": strategy},
+            "autoswitch": {
+                "model": "all", "strategy": strategy, "sensitivity": "proactive",
+            },
         }))
         # Built by hand rather than with make_entry: that helper pins every
         # account's 7d reset to the same instant, and two identical deadlines
